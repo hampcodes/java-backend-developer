@@ -19,13 +19,13 @@ public class BookController {
     }
 
     @GetMapping
-    public List<Book> findAll() {
-        return bookService.findAll();
+    public ResponseEntity<List<Book>> findAll() {
+        return ResponseEntity.ok(bookService.findAll());
     }
 
     @GetMapping("/{isbn}")
-    public Book findByIsbn(@PathVariable String isbn) {
-        return bookService.findByIsbn(isbn);
+    public ResponseEntity<Book> findByIsbn(@PathVariable String isbn) {
+        return ResponseEntity.ok(bookService.findByIsbn(isbn));
     }
 
     @PostMapping
@@ -34,15 +34,15 @@ public class BookController {
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
-
     @PutMapping("/{isbn}")
-    public Book update(@PathVariable String isbn, @RequestBody Book book) {
-        return bookService.update(isbn, book);
+    public ResponseEntity<Book> update(@PathVariable String isbn,
+                                       @RequestBody Book book) {
+        return ResponseEntity.ok(bookService.update(isbn, book));
     }
 
     @DeleteMapping("/{isbn}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable String isbn) {
+    public ResponseEntity<Void> delete(@PathVariable String isbn) {
         bookService.delete(isbn);
+        return ResponseEntity.noContent().build();
     }
 }
