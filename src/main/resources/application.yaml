@@ -1,3 +1,20 @@
+server:
+  port: 8080
+
 spring:
   application:
     name: bookstore
+
+  # Configuración PostgreSQL
+  datasource:
+    url: jdbc:postgresql://localhost:5433/bookstoredb
+    username: postgres
+    password: admin
+    driver-class-name: org.postgresql.Driver
+
+  # Configuración JPA / Hibernate
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: update
+    show-sql: true

@@ -1,117 +1,80 @@
 package com.example.bookstore.service;
 
+import com.example.bookstore.model.Author;
 import com.example.bookstore.model.Book;
-import jakarta.annotation.PostConstruct;
+import com.example.bookstore.repository.BookRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class BookService {
 
-    private final List<Book> books = new ArrayList<>();
+    private final BookRepository bookRepository;
+    private final AuthorService authorService;
 
-    @PostConstruct
-    public void init() {
-        books.add(new Book("978-0-13-468599-1", "Spring en Acción", "Craig Walls", 49.99, 10));
-        books.add(new Book("978-0-13-468559-5", "Java Efectivo", "Joshua Bloch", 45.50, 5));
-        books.add(new Book("978-0-20-163361-0", "Clean Code", "Robert C. Martin", 42.00, 8));
+    public BookService(BookRepository bookRepository, AuthorService authorService) {
+        this.bookRepository = bookRepository;
+        this.authorService = authorService;
     }
 
-    public List<Book> findAll() {
-        return books;
-    }
+    public List<Book> findAll() { return bookRepository.findAll(); }
 
-    public Book findByIsbn(String isbn) {
-        return books.stream()
-                .filter(b -> b.getIsbn().equals(isbn))
-                .findFirst()
+    public Book findById(Long id) {
+        return bookRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Libro no encontrado con ISBN: " + isbn));
+                        HttpStatus.NOT_FOUND, "Libro no encontrado con ID: " + id));
     }
 
-    public Book create(Book book) {
+    public Book create(Book book, Long authorId) {
         validateRequiredFields(book);
         validatePrice(book.getPrice());
         validateStock(book.getStock());
-        validateUniqueIsbn(book.getIsbn());
-
-        books.add(book);
-        return book;
+        if (bookRepository.existsByIsbn(book.getIsbn())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ya existe un libro con ISBN: " + book.getIsbn());
+        }
+        Author author = authorService.findById(authorId);
+        book.setAuthor(author);
+        return bookRepository.save(book);
     }
 
-    public Book update(String isbn, Book bookData) {
-        Book existing = findByIsbn(isbn);
-
-        if (bookData.getTitle() != null) {
-            existing.setTitle(bookData.getTitle());
-        }
-        if (bookData.getAuthor() != null) {
-            existing.setAuthor(bookData.getAuthor());
-        }
+    public Book update(Long id, Book bookData) {
+        Book existing = findById(id);
+        if (bookData.getTitle() != null) existing.setTitle(bookData.getTitle());
         if (bookData.getPrice() > 0) {
             validatePrice(bookData.getPrice());
             existing.setPrice(bookData.getPrice());
         }
-        if (bookData.getStock() >= 0) {
-            existing.setStock(bookData.getStock());
-        }
-
-        return existing;
+        if (bookData.getStock() >= 0) existing.setStock(bookData.getStock());
+        return bookRepository.save(existing);
     }
 
-    public void delete(String isbn) {
-        Book book = findByIsbn(isbn);
-
+    public void delete(Long id) {
+        Book book = findById(id);
         if (book.getStock() > 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "No se puede eliminar: el libro tiene " + book.getStock() + " unidades en stock");
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "No se puede eliminar: tiene " + book.getStock() + " unidades en stock");
         }
+        bookRepository.delete(book);
+    }
 
-        books.remove(book);
+    public List<Book> searchByAuthor(String authorName) {
+        return bookRepository.findByAuthorNameContainingIgnoreCase(authorName);
     }
 
     private void validateRequiredFields(Book book) {
         if (book.getIsbn() == null || book.getIsbn().isBlank() ||
-                book.getTitle() == null || book.getTitle().isBlank() ||
-                book.getAuthor() == null || book.getAuthor().isBlank()) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Los campos isbn, title y author son obligatorios");
+                book.getTitle() == null || book.getTitle().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Los campos isbn y title son obligatorios");
         }
     }
-
-    private void validatePrice(double price) {
-        if (price <= 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "El precio debe ser mayor a 0");
-        }
+    private void validatePrice(double p) {
+        if (p <= 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El precio debe ser mayor a 0");
     }
-
-    private void validateStock(int stock) {
-        if (stock < 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "El stock no puede ser negativo");
-        }
-    }
-
-    private void validateUniqueIsbn(String isbn) {
-        Optional<Book> existing = books.stream()
-                .filter(b -> b.getIsbn().equals(isbn))
-                .findFirst();
-
-        if (existing.isPresent()) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Ya existe un libro con ISBN: " + isbn);
-        }
+    private void validateStock(int s) {
+        if (s < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El stock no puede ser negativo");
     }
 }
